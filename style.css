@@ -689,3 +689,11 @@ table.data tfoot td { font-weight: 700; background: #FAFAFC; }
 }
 
 @media (max-width: 991.98px) { .desk-only { display: none !important; } }
+.otp-sent { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.6; }
+.otp-sent b { color: var(--text); word-break: break-all; }
+.otp-hint { font-size: 12px; color: var(--muted); margin: -4px 0 14px; }
+.otp-resend { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); font-weight: 600; cursor: pointer; }
+.link-btn:disabled { color: var(--muted); cursor: default; }
+.auth-forgot { text-align: right; margin: -6px 0 14px; font-size: 13px; }
+.auth-forgot a { color: var(--primary); font-weight: 600; }

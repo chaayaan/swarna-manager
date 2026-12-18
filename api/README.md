@@ -17,10 +17,14 @@ endpoint, so the Flutter app can do everything the website does.
 1. The API lives in `jewellery_shop/api/`. No extra install is needed (PHP 8.2+ with `mysqli` and `fileinfo`).
 2. Run the migration once on your database (phpMyAdmin → select `jewellery_db` → Import):
    `migrations/2026_12_17_api_tokens.sql`. It adds `api_tokens` and `api_login_attempts`.
+   Also run `migrations/2026_12_18_email_otp.sql` (adds `email_otps` for registration / forgot-password codes).
    A fresh install from `database.sql` already includes them.
 3. DB credentials are in `api/core/bootstrap.php`. **Keep them in sync with `config.php`.** The same applies to the
    app lists (`KARATS`, `PAY_METHODS`, `ORDER_STATUSES` and the others).
-4. On Android, plain HTTP needs `android:usesCleartextTraffic="true"` in `AndroidManifest.xml`. Use HTTPS in production.
+4. Email: copy `mail_config.example.php` to `mail_config.php` and fill in the SMTP settings (it is git-ignored).
+   For local testing set `MAIL_DEV_LOG = true`: codes are then written to the server's PHP error log
+   (XAMPP: `apache/logs/error.log`) instead of being emailed.
+5. On Android, plain HTTP needs `android:usesCleartextTraffic="true"` in `AndroidManifest.xml`. Use HTTPS in production.
 
 `api/.htaccess` forwards the `Authorization` header (Apache drops it by default) and blocks directory listing.
 `api/core/` is not reachable from the web.
@@ -57,6 +61,14 @@ Error:
 | 413 | `TOO_LARGE` | The upload is bigger than PHP's `post_max_size` |
 | 422 | `VALIDATION` | See `errors[]` |
 | 429 | `TOO_MANY_ATTEMPTS` | Too many wrong logins (see the `Retry-After` header) |
+| 404 | `OTP_NOT_FOUND` | Resend for a sign-up that no longer exists (older than a day). Start registration again |
+| 410 | `OTP_EXPIRED` | The code expired, was used, or was replaced by a newer one. Offer "Resend code" |
+| 410 | `RESET_EXPIRED` | The reset token expired or was already used. Start forgot-password again |
+| 422 | `OTP_WRONG` | Wrong code. `message` says how many attempts are left |
+| 429 | `OTP_LOCKED` | 5 wrong codes: this code is dead. Ask for a new one |
+| 429 | `OTP_COOLDOWN` | Asked for a new code too soon. Body has `retry_after` (seconds), also in the `Retry-After` header |
+| 429 | `OTP_LIMIT` | Too many codes this hour (5 per email, 20 per IP). Body has `retry_after` |
+| 503 | `MAIL_FAILED` | The email could not be sent. Try again after `retry_after` |
 | 500 | `SERVER_ERROR` / `DB_ERROR` / `UPLOAD_FAILED` | Server problem (details go to the PHP error log, never to the client) |
 
 ### Data types
@@ -105,20 +117,41 @@ Error:
 
 ## 4. Endpoints
 
-`*` = required. Every endpoint except `auth/register.php`, `auth/login.php`, `meta.php` and `/api/` needs
+`*` = required. Every endpoint except the `auth/` sign-up, password-reset and login ones, `meta.php` and `/api/` needs
 `Authorization: Bearer <token>`. Every endpoint except the auth, meta, profile, shop and document ones also needs
 the user to have a shop (otherwise `409 SHOP_REQUIRED`).
 
 ### 4.1 Auth
 | Method | Endpoint | Body | `data` |
 |---|---|---|---|
-| POST | `auth/register.php` | `name*, email*, phone, password*` (≥ 6), `confirm*`, `device_name` | `{token, token_type, expires_at, user, shop:null, has_shop:false}`. Status 201 |
+| POST | `auth/register.php` | `name*, email*, phone, password*` (≥ 6), `confirm*` | **Step 1** — no account yet. Emails a code. `{email, purpose:"register", otp_length, expires_in, resend_in}`. 409 `EMAIL_TAKEN` |
+| POST | `auth/register_verify.php` | `email*, otp*, device_name` | **Step 2** — creates the account. `{token, token_type, expires_at, user, shop:null, has_shop:false}`. Status 201 |
+| POST | `auth/resend_otp.php` | `email*, purpose*` (`register` or `reset`) | Same as step 1: `{email, purpose, otp_length, expires_in, resend_in}` |
+| POST | `auth/forgot_password.php` | `email*` | `{email, purpose:"reset", otp_length, expires_in, resend_in}`. Same answer whether or not the email has an account |
+| POST | `auth/verify_reset_otp.php` | `email*, otp*` | `{reset_token, expires_in}` (64 hex, valid 15 min, single use) |
+| POST | `auth/reset_password.php` | `email*, reset_token*, password*` (≥ 6), `confirm*` | `null`. Every device is logged out. Go to Login |
 | POST | `auth/login.php` | `email*, password*, device_name` | `{token, token_type, expires_at, user, shop, has_shop}` |
 | POST | `auth/logout.php` | `all` (bool, true = every device) | `null` |
 | GET | `auth/me.php` | none | `{user, shop, has_shop}`. Call this on app start to check the saved token |
 
 - A token is 64 hex characters. It is valid for 90 days. Only its SHA-256 hash is stored in the database.
 - Login is throttled after 5 wrong passwords per email, or 30 per IP, within 15 minutes.
+
+#### Email OTP (registration + forgot password)
+```
+Register:  register.php ──► (email) ──► register_verify.php {email, otp} ──► token
+Forgot:    forgot_password.php ──► (email) ──► verify_reset_otp.php {email, otp} ──► reset_token
+           ──► reset_password.php {email, reset_token, password, confirm} ──► Login screen
+Either:    resend_otp.php {email, purpose}  (button on the code screen)
+```
+- The 6-digit code is made **on the server** (`random_int`), emailed, and stored only as a `password_hash`.
+  No response ever contains it, so it can't be seen in logs, the network tab or the app.
+- The account is created only after the code is verified. Until then the form data waits in `email_otps`.
+- A code is valid **10 minutes** and allows **5 wrong tries**. A new code makes the older ones useless.
+- **Rate limits:** 60 s between codes for the same email (`OTP_COOLDOWN`), 5 codes per email per hour and
+  20 per IP per hour (`OTP_LIMIT`). Both answer **429** with `retry_after` seconds in the body and the `Retry-After` header.
+- Show a countdown on the "Resend" button from `resend_in` (or `retry_after`). The rules are in `meta.otp`.
+- If step 1 answers `OTP_COOLDOWN`, a code was already sent a moment ago: still open the code screen.
 
 `user`:
 ```json
@@ -325,6 +358,18 @@ expiry_date, days_to_expiry (negative = expired), is_expired, deleted_at, purge_
 ```bash
 API=http://localhost/jewellery_shop/api
 
+# register: step 1 sends a code to the email, step 2 checks it and returns the token
+curl -s -X POST $API/auth/register.php -H "Content-Type: application/json" \
+     -d '{"name":"Rahim","email":"me@shop.com","phone":"01700000000","password":"secret","confirm":"secret"}'
+curl -s -X POST $API/auth/register_verify.php -H "Content-Type: application/json" \
+     -d '{"email":"me@shop.com","otp":"123456","device_name":"Pixel 8"}'
+
+# forgot password: code → reset_token → new password
+curl -s -X POST $API/auth/forgot_password.php -H "Content-Type: application/json" -d '{"email":"me@shop.com"}'
+curl -s -X POST $API/auth/verify_reset_otp.php -H "Content-Type: application/json" -d '{"email":"me@shop.com","otp":"123456"}'
+curl -s -X POST $API/auth/reset_password.php -H "Content-Type: application/json" \
+     -d '{"email":"me@shop.com","reset_token":"<data.reset_token>","password":"newpass","confirm":"newpass"}'
+
 # log in and keep the token
 curl -s -X POST $API/auth/login.php -H "Content-Type: application/json" \
      -d '{"email":"me@shop.com","password":"secret","device_name":"Pixel 8"}'
@@ -371,6 +416,8 @@ await dio.post('stock.php', data: FormData.fromMap({
   expire after 90 days, can be revoked per device or on all devices, and are revoked on other devices after a
   password change.
 - Login is throttled per email and per IP.
+- Email codes: server-generated, stored hashed, 10 min, 5 tries, rate limited per email and per IP. Forgot-password
+  answers the same for unknown emails. A password reset logs out every device.
 - Uploads are checked by content (finfo + `getimagesize`) and saved with random names. `uploads/.htaccess`
   blocks script execution, and `uploads/documents/` is never served directly.
 - PHP errors are never printed into responses (`display_errors` off). They go to the error log.
@@ -388,7 +435,10 @@ api/
     bootstrap.php        config, DB, JSON responses, input, validation, auth, uploads, formatters
     orders.php           order item parsing/pricing + output shape
     sales.php            sale line parsing/pricing (from stock) + output shape
-  auth/register.php  auth/login.php  auth/logout.php  auth/me.php
+  core/otp.php         email-OTP glue (rules in ../otp_helper.php, shared with the web pages)
+  auth/register.php  auth/register_verify.php  auth/resend_otp.php
+  auth/forgot_password.php  auth/verify_reset_otp.php  auth/reset_password.php
+  auth/login.php  auth/logout.php  auth/me.php
   meta.php  dashboard.php
   profile.php  profile_photo.php  profile_password.php  shop.php
   customers.php
@@ -401,7 +451,7 @@ The weight and price maths is not duplicated: the API includes the web app's `we
 
 | Web page | API endpoint |
 |---|---|
-| `register.php`, `login.php`, `logout.php` | `auth/*.php` |
+| `register.php`, `verify_otp.php`, `resend_otp.php`, `forgot_password.php`, `verify_reset_otp.php`, `reset_password.php`, `login.php`, `logout.php` | `auth/*.php` |
 | `profile.php` | `profile.php`, `profile_photo.php`, `profile_password.php` |
 | `shop.php` | `shop.php` |
 | `dashboard.php` | `dashboard.php` |

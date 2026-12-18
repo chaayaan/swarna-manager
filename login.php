@@ -64,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <button type="button" class="icon-btn" data-toggle-pw><i class="bi bi-eye"></i></button>
                 </div>
             </div>
+            <div class="auth-forgot"><a href="forgot_password.php">Forgot password?</a></div>
             <button class="btn" type="submit"><i class="bi bi-box-arrow-in-right"></i> Log in</button>
         </form>
         <div class="auth-foot">New here? <a href="register.php">Create an account</a></div>

@@ -99,12 +99,13 @@ function respond(mixed $data = null, string $message = '', int $code = 200): nev
     exit;
 }
 
-function fail(string $message, int $code = 400, array $errors = [], ?string $errorCode = null): never
+function fail(string $message, int $code = 400, array $errors = [], ?string $errorCode = null, array $extra = []): never
 {
     http_response_code($code);
     $out = ['success' => false, 'message' => $message];
     if ($errorCode !== null) $out['code'] = $errorCode;
     if ($errors) $out['errors'] = array_values($errors);
+    $out += $extra;
     echo json_body($out);
     exit;
 }

@@ -1,6 +1,7 @@
 <?php
 /** GET api/meta.php — fixed lists and constants for building the app's forms (no login needed). */
 require __DIR__ . '/core/bootstrap.php';
+require_once APP_ROOT . '/otp_helper.php';
 allow('GET');
 
 respond([
@@ -37,4 +38,12 @@ respond([
         'document_trash_days'=> DOC_TRASH_DAYS,
     ],
     'token_ttl_days' => TOKEN_TTL_DAYS,
+    'otp' => [
+        'length'             => OTP_LENGTH,
+        'ttl_seconds'        => OTP_TTL_MIN * 60,
+        'resend_seconds'     => OTP_RESEND_SEC,
+        'max_per_hour'       => OTP_MAX_PER_HOUR,
+        'max_attempts'       => OTP_MAX_ATTEMPTS,
+        'reset_token_seconds'=> RESET_TOKEN_TTL_MIN * 60,
+    ],
 ]);

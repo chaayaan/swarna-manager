@@ -8,18 +8,28 @@ One codebase for **PC** (sidebar, data tables, side summary panels, printable in
 2. Import `database.sql` (phpMyAdmin → Import, or `mysql -u root -p < database.sql`).
 3. Set `DB_HOST`, `DB_USER`, `DB_PASS`, `DB_NAME` in `config.php`.
 4. Make `uploads/` writable (stock photos).
-5. Open `http://localhost/jewellery_shop/`, register, then create your shop.
+5. Copy `mail_config.example.php` to `mail_config.php` and fill in your SMTP mailbox (git-ignored, never committed).
+   Local testing without SMTP: set `MAIL_DEV_LOG = true` — codes go to `C:\xampp\apache\logs\error.log`, never to the browser.
+6. Existing database: run `migrations/2026_12_18_email_otp.sql` (adds `email_otps`).
+7. Open `http://localhost/jewellery_shop/`, register (a 6-digit code is emailed), then create your shop.
 
-Registration is **direct** (no email OTP for now). The `SMTP_*` settings and the `send_mail()` function stay in `config.php` for when you add OTP later.
+## Email OTP
+Registration and forgot-password use a 6-digit email code. It is generated on the server, stored only as a hash
+in `email_otps`, valid 10 minutes, 5 wrong tries max. Rate limits: 60 s between codes, 5 codes per email per hour,
+20 per IP per hour. The account is created only after the code is verified.
+Rules: `otp_helper.php` (shared by the web pages and the API). Email: `mailer.php` (raw SMTP, same layout as facultyreview).
 
 ## Files
 | File | Purpose |
 |---|---|
-| `config.php` | DB connection, session, auth guard, CSRF (auto-checked on every POST), flash messages, karat list, mailer for later |
+| `config.php` | DB connection, session, auth guard, CSRF (auto-checked on every POST), flash messages, karat list |
 | `weight_helper.php` | **The one helper**: Vori/Ana/Roti/Point ↔ gram, price, totals, due, payment status, weight input boxes |
 | `navbar.php` | App shell: PC sidebar + top bar, mobile bottom tab bar |
 | `style.css`, `app.js` | UI, add/remove item rows, live calculation (the JS mirrors the PHP math) |
-| `register.php`, `login.php`, `logout.php` | Direct registration and login |
+| `register.php` → `verify_otp.php` | Registration with email code (`resend_otp.php` sends a new one) |
+| `forgot_password.php` → `verify_reset_otp.php` → `reset_password.php` | Forgot password with email code |
+| `login.php`, `logout.php` | Login (with "Forgot password?" link) and logout |
+| `otp_helper.php`, `mailer.php`, `otp_form.php` | OTP rules + rate limits, SMTP mailer, shared code-entry screen |
 | `profile.php`, `shop.php` | Profile/password, and the user's single shop |
 | `customers.php` | Customers: list, add, edit, delete |
 | `order_create.php`, `order_list.php`, `order_update.php` | Orders with **many ornaments**: create, list, then edit items, status, payments, print, delete |
@@ -34,7 +44,7 @@ Run `migrations/2026_12_17_api_tokens.sql` once, then see **`api/README.md`** fo
 
 ## Tables
 `users`, `shops`, `customers`, `orders` + **`order_items`** + `order_payments`, `expenses`,
-`sales_items_stock`, `ready_made_sales` + **`sale_items`** + `sales_payments`.
+`sales_items_stock`, `ready_made_sales` + **`sale_items`** + `sales_payments`, `email_otps`.
 
 - **order_items**: id, user_id, shop_id, order_id, ornament_name, karat, weight (g), price_per_vori, gold_price, making_charge, line_total, created_at, updated_at
 - **sale_items**: id, user_id, shop_id, sale_id, sales_item_id (stock), ornament_name, karat, quantity, weight (g), price_per_vori, gold_price, making_charge, line_total, created_at, updated_at

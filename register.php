@@ -21,15 +21,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'This email is already registered. Please log in.';
     }
 
+    // The account is created only after the email code is verified (verify_otp.php).
     if (!$errors) {
-        $db->execute_query(
-            'INSERT INTO users (name, email, phone, password) VALUES (?, ?, ?, ?)',
-            [$name, $email, $phone ?: null, password_hash($pass, PASSWORD_DEFAULT)]
-        );
-        session_regenerate_id(true);
-        $_SESSION['uid'] = (int)$db->insert_id;
-        flash('Welcome, ' . $name . '! Now set up your shop.');
-        redirect('shop.php');
+        require 'otp_helper.php';
+        $r = otp_start_register($name, $email, $phone, $pass);
+        if ($r['ok'] || $r['code'] === 'OTP_COOLDOWN') {
+            $_SESSION['otp_reg_email'] = $email;
+            if (!$r['ok']) flash($r['message'], 'info');
+            redirect('verify_otp.php');
+        }
+        $errors[] = $r['message'];
     }
 }
 ?>
@@ -82,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <label>Confirm password <span class="req">*</span></label>
                 <input type="password" name="confirm" required minlength="6" autocomplete="new-password">
             </div>
-            <button class="btn" type="submit"><i class="bi bi-person-check"></i> Create account</button>
+            <button class="btn" type="submit"><i class="bi bi-envelope-check"></i> Continue — verify email</button>
         </form>
         <div class="auth-foot">Already have an account? <a href="login.php">Log in</a></div>
     </div>

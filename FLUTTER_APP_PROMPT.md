@@ -41,7 +41,7 @@ lib/
     auth_provider.dart meta_provider.dart dashboard_provider.dart customer_provider.dart order_provider.dart
     sale_provider.dart stock_provider.dart expense_provider.dart document_provider.dart shop_provider.dart profile_provider.dart
   screens/
-    auth/ (splash, login, register)
+    auth/ (splash, login, register, otp_verify = shared code screen, forgot_password, reset_password)
     shop/ (shop_setup_screen = create + edit)
     home/ (home_shell with bottom nav, dashboard_screen)
     orders/ (order_list, order_form = create + edit, order_detail)
@@ -87,6 +87,12 @@ lib/
    If `has_shop == false`, go to Shop Setup. Otherwise go to Home. Load `GET meta.php` once and keep it in MetaProvider
    (karats, pay methods, statuses, filters, expense quick-picks, upload limits).
 2. **Login / Register:** after success, save `data.token`, put `user` and `shop` in AuthProvider and route by `has_shop`.
+   Registration is two steps: `auth/register.php` emails a 6-digit code (no token yet) → OTP screen →
+   `auth/register_verify.php` returns the token. Forgot password (link on Login): `auth/forgot_password.php` → OTP screen →
+   `auth/verify_reset_otp.php` gives `reset_token` → new-password screen → `auth/reset_password.php` → back to Login.
+   One reusable OTP screen (purpose `register` or `reset`): 6 boxes (`meta.otp.length`), auto-submit when full,
+   "Resend code" disabled with a countdown from `resend_in` / `retry_after`, calls `auth/resend_otp.php`.
+   The app never creates or sees the code — it only sends what the user types. On `OTP_COOLDOWN` from step 1, still open the OTP screen.
    Send `device_name` (for example "Android - <model>").
 3. **Home shell:** bottom navigation with 5 tabs: **Home (dashboard) · Orders · Sale (new sale) · Stock · More**.
    More contains: Sales history, Customers, Expenses, My Shop, Profile, Documents, Logout.
@@ -146,18 +152,23 @@ Write complete files, with no "TODO" placeholders. Keep widgets small, and keep 
 
 ## 8. API CONTRACT (base: `.../jewellery_shop/api/`)
 
-Auth header on every call except register, login and meta: `Authorization: Bearer <64-hex token>`.
+Auth header on every call except the auth sign-up / OTP / password-reset / login calls and meta: `Authorization: Bearer <64-hex token>`.
 Pagination query: `p` (page, from 1), `per` (max 100). Pagination object: `{page, per_page, total, pages, has_more}`.
 `Weight` object: `{gram, vori, ana, roti, point, text}`.
 
 ### Auth
 | Method | Endpoint | Body | `data` |
 |---|---|---|---|
-| POST | `auth/register.php` | `{name*, email*, phone, password*, confirm*, device_name}` | `{token, token_type, expires_at, user, shop:null, has_shop:false}` (201). 409 `EMAIL_TAKEN` |
+| POST | `auth/register.php` | `{name*, email*, phone, password*, confirm*}` | Step 1, no token yet: `{email, purpose:"register", otp_length, expires_in, resend_in}`. 409 `EMAIL_TAKEN` |
+| POST | `auth/register_verify.php` | `{email*, otp*, device_name}` | `{token, token_type, expires_at, user, shop:null, has_shop:false}` (201) |
+| POST | `auth/resend_otp.php` | `{email*, purpose*: "register"\|"reset"}` | `{email, purpose, otp_length, expires_in, resend_in}` |
+| POST | `auth/forgot_password.php` | `{email*}` | `{email, purpose:"reset", otp_length, expires_in, resend_in}` (same answer for unknown emails) |
+| POST | `auth/verify_reset_otp.php` | `{email*, otp*}` | `{reset_token, expires_in}` |
+| POST | `auth/reset_password.php` | `{email*, reset_token*, password*, confirm*}` | `null` — every device logged out, go to Login |
 | POST | `auth/login.php` | `{email*, password*, device_name}` | `{token, token_type, expires_at, user, shop, has_shop}`. 401 `INVALID_CREDENTIALS`, 429 `TOO_MANY_ATTEMPTS` |
 | POST | `auth/logout.php` | `{all: bool}` (true = every device) | `null` |
 | GET | `auth/me.php` | none | `{user, shop, has_shop}` |
-| GET | `meta.php` (no auth) | none | `{app_name, currency, karats[], pay_methods[], order_statuses[], sale_statuses[], filters{orders[],sales[],stock[],documents[]}, expense_quick[], weight{gram_per_vori,…,max{vori,ana,roti,point}}, uploads{image_types[], profile_photo_max, shop_logo_max, stock_image_max, document_types[], document_max, document_trash_days}, token_ttl_days}` |
+| GET | `meta.php` (no auth) | none | `{app_name, currency, karats[], pay_methods[], order_statuses[], sale_statuses[], filters{orders[],sales[],stock[],documents[]}, expense_quick[], weight{gram_per_vori,…,max{vori,ana,roti,point}}, uploads{image_types[], profile_photo_max, shop_logo_max, stock_image_max, document_types[], document_max, document_trash_days}, token_ttl_days, otp{length, ttl_seconds, resend_seconds, max_per_hour, max_attempts, reset_token_seconds}}` |
 
 `user` = `{id, name, email, phone, address, role, profile_image_url, created_at}`
 `shop` = `{id, shop_name, shop_logo_url, shop_tagline, shop_address, contact_email, contact_phone, contact_whatsapp, shop_website, invoice_terms, invoice_terms_list[], created_at, updated_at}`
@@ -251,3 +262,5 @@ Pagination query: `p` (page, from 1), `per` (max 100). Pagination object: `{page
 `UNAUTHENTICATED` 401 · `INVALID_CREDENTIALS` 401 · `SHOP_REQUIRED` 409 · `EMAIL_TAKEN` 409 · `LOCKED` 409 ·
 `STATUS_LOCKED` 409 · `HAS_SALES` 409 · `VALIDATION` 422 · `NOT_FOUND` 404 · `TOO_MANY_ATTEMPTS` 429 ·
 `TOO_LARGE` 413 · `METHOD_NOT_ALLOWED` 405 · `BAD_JSON` 400 · `SERVER_ERROR` / `DB_ERROR` 500
+Email OTP: `OTP_WRONG` 422 · `OTP_EXPIRED` 410 · `RESET_EXPIRED` 410 · `OTP_NOT_FOUND` 404 · `OTP_LOCKED` 429 ·
+`OTP_COOLDOWN` 429 · `OTP_LIMIT` 429 · `MAIL_FAILED` 503. The 429 / 503 bodies carry `retry_after` (seconds).

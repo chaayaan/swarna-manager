@@ -1,6 +1,10 @@
 <?php
-/** POST api/auth/register.php — direct registration (same rules as register.php); returns a token. */
+/**
+ * POST api/auth/register.php — registration step 1: check the form, email a 6-digit code.
+ * No account and no token yet: send the code to auth/register_verify.php to finish.
+ */
 require __DIR__ . '/../core/bootstrap.php';
+require __DIR__ . '/../core/otp.php';
 allow('POST');
 
 $name    = in_str('name');
@@ -22,14 +26,7 @@ if (!$errors && $db->execute_query('SELECT 1 FROM users WHERE email = ?', [$emai
 }
 if ($errors) fail_validation($errors);
 
-$db->execute_query(
-    'INSERT INTO users (name, email, phone, password) VALUES (?, ?, ?, ?)',
-    [$name, $email, $phone ?: null, password_hash($pass, PASSWORD_DEFAULT)]
-);
-$uid = (int)$db->insert_id;
+$r = otp_start_register($name, $email, $phone, $pass);
+if (!$r['ok']) otp_fail($r);
 
-respond(
-    issue_token($uid, in_str('device_name')) + ['user' => user_out(fetch_user($uid)), 'shop' => null, 'has_shop' => false],
-    "Welcome, $name! Now set up your shop.",
-    201
-);
+respond(otp_sent_out($r, 'register'), "We sent a {$r['otp_length']}-digit code to $email.");

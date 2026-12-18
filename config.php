@@ -19,11 +19,9 @@ const ORDER_STATUSES = ['pending', 'processing', 'ready', 'delivered', 'cancelle
 
 const KARATS         = ['22K', '21K', '18K', 'Traditional', '24K'];
 
-// ================= MAIL (SMTP) — for email OTP later; not used yet =================
-const SMTP_HOST = 'smtp.gmail.com';
-const SMTP_PORT = 465;
-const SMTP_USER = '';
-const SMTP_PASS = '';
+// ================= MAIL =================
+// SMTP settings: mail_config.php (git-ignored, copy mail_config.example.php).
+// Email OTP (register + forgot password): otp_helper.php → mailer.php, included by the pages that need it.
 
 date_default_timezone_set('Asia/Dhaka');
 
@@ -146,66 +144,6 @@ function require_shop(int $userId): array
         redirect('shop.php');
     }
     return $shop;
-}
-
-// ---------- Minimal SMTP mailer (no library needed) ----------
-function send_mail(string $to, string $subject, string $html): bool
-{
-    if (SMTP_USER === '' || SMTP_PASS === '') {
-        return false;
-    }
-    $remote = (SMTP_PORT === 465 ? 'ssl://' : 'tcp://') . SMTP_HOST . ':' . SMTP_PORT;
-    $fp = @stream_socket_client($remote, $errno, $errstr, 15);
-    if (!$fp) {
-        error_log("SMTP connect failed: $errstr");
-        return false;
-    }
-    stream_set_timeout($fp, 15);
-
-    $read = function () use ($fp): string {
-        $data = '';
-        while (($line = fgets($fp, 515)) !== false) {
-            $data .= $line;
-            if (isset($line[3]) && $line[3] === ' ') break;
-        }
-        return $data;
-    };
-    $cmd = function (string $command, int $expect) use ($fp, $read): bool {
-        if ($command !== '') fwrite($fp, $command . "\r\n");
-        $reply = $read();
-        if ((int)substr($reply, 0, 3) !== $expect) {
-            error_log("SMTP error on '$command': $reply");
-            return false;
-        }
-        return true;
-    };
-
-    try {
-        if (!$cmd('', 220) || !$cmd('EHLO localhost', 250)) return false;
-        if (SMTP_PORT === 587) {
-            if (!$cmd('STARTTLS', 220)) return false;
-            stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
-            if (!$cmd('EHLO localhost', 250)) return false;
-        }
-        if (!$cmd('AUTH LOGIN', 334) || !$cmd(base64_encode(SMTP_USER), 334) || !$cmd(base64_encode(SMTP_PASS), 235)) return false;
-        if (!$cmd('MAIL FROM:<' . SMTP_USER . '>', 250) || !$cmd('RCPT TO:<' . $to . '>', 250) || !$cmd('DATA', 354)) return false;
-
-        $headers = [
-            'From: =?UTF-8?B?' . base64_encode(APP_NAME) . '?= <' . SMTP_USER . '>',
-            'To: <' . $to . '>',
-            'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
-            'Date: ' . date('r'),
-            'MIME-Version: 1.0',
-            'Content-Type: text/html; charset=UTF-8',
-            'Content-Transfer-Encoding: base64',
-        ];
-        fwrite($fp, implode("\r\n", $headers) . "\r\n\r\n" . chunk_split(base64_encode($html)) . "\r\n.\r\n");
-        if (!$cmd('', 250)) return false;
-        $cmd('QUIT', 221);
-        return true;
-    } finally {
-        fclose($fp);
-    }
 }
 
 // ================= PROFILE IMAGE & DOCUMENTS =================
