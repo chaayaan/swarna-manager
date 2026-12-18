@@ -62,9 +62,11 @@ lib/
 
 ## 3. Networking rules (core/api_client.dart)
 - `baseUrl` is in `core/config.dart`:
+  - **Live server (release builds): `https://swarna-manager.brinto.top/api/`**. See section 0 of `FLUTTER_UPDATE_EMAIL_OTP.md`
+    for the `AppConfig` class that picks the live URL in release mode and the local one in debug.
   - Android emulator: `http://10.0.2.2/jewellery_shop/api/`
   - Real phone on the same Wi-Fi: `http://<PC LAN IP>/jewellery_shop/api/` (for example `http://192.168.0.105/jewellery_shop/api/`)
-  - The backend is plain HTTP in development, so add `android:usesCleartextTraffic="true"` to `<application>`
+  - Local XAMPP is plain HTTP, so for debug builds add `android:usesCleartextTraffic="true"` to `<application>`
     in `android/app/src/main/AndroidManifest.xml`, plus `<uses-permission android:name="android.permission.INTERNET"/>`.
 - Dio options: connect/receive timeout 20 s, `Accept: application/json`. Send JSON bodies for normal requests and `FormData` for uploads.
 - **Auth interceptor:** if a token is saved, add `Authorization: Bearer <token>` to every request.
@@ -150,7 +152,7 @@ Write complete files, with no "TODO" placeholders. Keep widgets small, and keep 
 
 ---
 
-## 8. API CONTRACT (base: `.../jewellery_shop/api/`)
+## 8. API CONTRACT (base: `https://swarna-manager.brinto.top/api/`, local: `.../jewellery_shop/api/`)
 
 Auth header on every call except the auth sign-up / OTP / password-reset / login calls and meta: `Authorization: Bearer <64-hex token>`.
 Pagination query: `p` (page, from 1), `per` (max 100). Pagination object: `{page, per_page, total, pages, has_more}`.

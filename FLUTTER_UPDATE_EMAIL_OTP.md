@@ -10,6 +10,53 @@ The PHP backend has changed: **registration now needs an email code (OTP)**, and
 Change only what this document describes. Keep the existing structure (`core/`, `models/`, `services/`, `providers/`,
 `screens/`, `widgets/`), the existing `ApiClient`, and the existing error handling. Do not invent endpoints or fields.
 
+## 0. The backend is now live — switch the API URL
+
+The API is deployed at **`https://swarna-manager.brinto.top/api/`** (checked: `GET /api/` answers
+`"API is running."`, the OTP endpoints are there, and the `Authorization: Bearer` header reaches the server).
+
+### 0.1 `core/config.dart`
+Keep the local XAMPP URLs for development, and use the live URL for release builds. The base URL **must end with `/`**.
+```dart
+import 'package:flutter/foundation.dart';
+
+class AppConfig {
+  /// Live server (release builds).
+  static const String liveBaseUrl = 'https://swarna-manager.brinto.top/api/';
+
+  /// Local XAMPP (debug builds). Emulator: 10.0.2.2. Real phone on Wi-Fi: http://<PC LAN IP>/jewellery_shop/api/
+  static const String localBaseUrl = 'http://10.0.2.2/jewellery_shop/api/';
+
+  /// Force the live server even in debug: flutter run --dart-define=USE_LIVE=true
+  static const bool _useLive = bool.fromEnvironment('USE_LIVE', defaultValue: false);
+
+  static String get baseUrl => (kReleaseMode || _useLive) ? liveBaseUrl : localBaseUrl;
+}
+```
+Make sure `ApiClient` builds Dio with `BaseOptions(baseUrl: AppConfig.baseUrl, ...)`, and that no other file hard-codes
+`10.0.2.2`, `localhost` or `jewellery_shop`. Search the project and replace every hit with `AppConfig.baseUrl`.
+Image and document URLs (`profile_image_url`, `shop_logo_url`, `image_url`, `file_url`, `download_url`) arrive as full
+`https://swarna-manager.brinto.top/...` URLs from the server. Use them as they are; don't build them from the base URL.
+
+### 0.2 `android/app/src/main/AndroidManifest.xml`
+- Keep `<uses-permission android:name="android.permission.INTERNET"/>` (directly under `<manifest>`, outside `<application>`).
+  Release builds have no internet without it.
+- The live server is HTTPS, so release builds don't need cleartext. Keep `android:usesCleartextTraffic="true"` only
+  while you still test against local XAMPP over `http://`. For the final Play Store / APK release, remove it, or move it
+  to `android/app/src/debug/AndroidManifest.xml` so that only debug builds allow `http://`:
+  ```xml
+  <!-- android/app/src/debug/AndroidManifest.xml -->
+  <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+      <application android:usesCleartextTraffic="true" />
+  </manifest>
+  ```
+
+### 0.3 After switching
+- Users and data are the server's now. Tokens saved on a test phone from local XAMPP are not valid on the live server:
+  the app gets `401 UNAUTHENTICATED` once and goes to Login. That's expected.
+- Emails with the code are real now. Codes come from `no-reply@swarna-manager.brinto.top`. Tell testers to check **Spam**.
+- Build: `flutter build apk --release` (or `appbundle`). Test the release APK on a real phone using mobile data, not only Wi-Fi.
+
 ## 1. What changed on the server
 
 | | Before | Now |
@@ -360,7 +407,9 @@ and let the screen decide. The simplest way: skip global UI for any request path
 - Do not add any "debug code" display or fake OTP. For local testing, the backend writes codes to the server log
   (`MAIL_DEV_LOG` in `mail_config.php`), not to the app.
 
-## 6. Test checklist (backend on XAMPP with `MAIL_DEV_LOG = true`, codes in `C:\xampp\apache\logs\error.log`)
+## 6. Test checklist
+Run it against the **live server** (`--dart-define=USE_LIVE=true` or a release build) with a real email inbox.
+Against local XAMPP with `MAIL_DEV_LOG = true`, the codes are in `C:\xampp\apache\logs\error.log` instead.
 1. Register with a new email → the OTP screen shows that email, and the resend countdown starts at 60.
 2. Wrong code → "Incorrect code. 4 attempts left.", the boxes are cleared.
 3. Right code → logged in → Shop Setup.
