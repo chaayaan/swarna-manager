@@ -16,22 +16,33 @@ defined('SMTP_PASS')      || define('SMTP_PASS', '');
 defined('MAIL_FROM')      || define('MAIL_FROM', '');
 defined('MAIL_FROM_NAME') || define('MAIL_FROM_NAME', 'Swarna Manager');
 defined('MAIL_DEV_LOG')   || define('MAIL_DEV_LOG', false);
+defined('SMTP_VERIFY_SSL') || define('SMTP_VERIFY_SSL', true);  // false = accept the host's self-signed / mismatched certificate
+defined('MAIL_TEST_KEY')  || define('MAIL_TEST_KEY', '');       // set it to use mail_test.php (empty = test page off)
 
 // ---- Low-level SMTP helpers ----
 
-/** Send one command (or none, to read the greeting) and check the reply code. */
-function smtp_cmd($socket, string $cmd, string $expect): bool
+/** mail_test.php sets $GLOBALS['smtp_trace'] = [] to get the whole SMTP conversation (credentials hidden). */
+function smtp_trace(string $line): void
 {
-    if ($cmd !== '') fwrite($socket, $cmd . "\r\n");
+    if (isset($GLOBALS['smtp_trace']) && is_array($GLOBALS['smtp_trace'])) $GLOBALS['smtp_trace'][] = $line;
+}
+
+/** Send one command (or none, to read a reply) and check the reply code. $mask hides credentials. */
+function smtp_cmd($socket, string $cmd, string $expect, bool $mask = false): bool
+{
+    if ($cmd !== '') {
+        fwrite($socket, $cmd . "\r\n");
+        smtp_trace('>> ' . ($mask ? '(hidden)' : $cmd));
+    }
     $res = '';
     while (($line = fgets($socket, 515)) !== false) {
         $res .= $line;
         if (substr($line, 3, 1) === ' ') break;
     }
+    smtp_trace('<< ' . ($res === '' ? '(no reply: timed out or connection closed)' : trim($res)));
     if (strncmp($res, $expect, 3) !== 0) {
-        // never log the password / user lines
-        $shown = str_starts_with($cmd, 'AUTH') || $cmd === '' || preg_match('/^[A-Za-z0-9+\/=]+$/', $cmd) ? '(auth/greeting)' : $cmd;
-        error_log("Swarna mailer — SMTP error on {$shown}: " . trim($res));
+        $shown = $mask ? '(credentials)' : ($cmd === '' ? '(reply)' : $cmd);
+        error_log("Swarna mailer — SMTP error on {$shown}: " . ($res === '' ? 'no reply' : trim($res)));
         return false;
     }
     return true;
@@ -40,35 +51,55 @@ function smtp_cmd($socket, string $cmd, string $expect): bool
 function smtp_send(string $to, string $subject, string $htmlBody): bool
 {
     $from = MAIL_FROM !== '' ? MAIL_FROM : SMTP_USER;
+    $port = (int)SMTP_PORT;   // works whether the config says 465 or '465'
 
     if (MAIL_DEV_LOG) {
         error_log("Swarna mailer — DEV LOG (not sent) to {$to}: {$subject}");
+        smtp_trace('!! MAIL_DEV_LOG is true: nothing is sent. Set it to false on the server.');
         return true;
     }
     if (SMTP_USER === '' || SMTP_PASS === '') {
         error_log('Swarna mailer — SMTP is not configured (mail_config.php).');
+        smtp_trace('!! SMTP_USER / SMTP_PASS are empty in mail_config.php');
         return false;
     }
 
-    $remote = (SMTP_PORT === 465 ? 'ssl://' : 'tcp://') . SMTP_HOST . ':' . SMTP_PORT;
-    $socket = @stream_socket_client($remote, $errno, $errstr, 15);
+    $ctx = stream_context_create(['ssl' => [
+        'verify_peer'       => SMTP_VERIFY_SSL,
+        'verify_peer_name'  => SMTP_VERIFY_SSL,
+        'allow_self_signed' => !SMTP_VERIFY_SSL,
+        'peer_name'         => SMTP_HOST,
+    ]]);
+    $remote = ($port === 465 ? 'ssl://' : 'tcp://') . SMTP_HOST . ':' . $port;
+    smtp_trace("-- connecting to {$remote}");
+    error_clear_last();
+    $socket = @stream_socket_client($remote, $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
     if (!$socket) {
-        error_log("Swarna mailer — connection failed: $errstr ($errno)");
+        $why = trim("$errstr ($errno)") . (($m = error_get_last()['message'] ?? '') !== '' ? ' | ' . $m : '');
+        error_log("Swarna mailer — connection failed: $why");
+        smtp_trace("!! connection failed: $why");
         return false;
     }
     stream_set_timeout($socket, 15);
+    $helo = preg_replace('/[^A-Za-z0-9.-]/', '', (string)($_SERVER['SERVER_NAME'] ?? '')) ?: (gethostname() ?: 'localhost');
 
     try {
         if (!smtp_cmd($socket, '', '220')) return false;               // server greeting
-        if (!smtp_cmd($socket, 'EHLO ' . (gethostname() ?: 'localhost'), '250')) return false;
-        if (SMTP_PORT === 587) {
+        if (!smtp_cmd($socket, 'EHLO ' . $helo, '250')) return false;
+        if ($port !== 465) {                                            // 587 / 25: upgrade to TLS
             if (!smtp_cmd($socket, 'STARTTLS', '220')) return false;
-            stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
-            if (!smtp_cmd($socket, 'EHLO ' . (gethostname() ?: 'localhost'), '250')) return false;
+            error_clear_last();
+            if (!@stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                $why = error_get_last()['message'] ?? 'TLS handshake failed';
+                error_log("Swarna mailer — STARTTLS failed: $why");
+                smtp_trace("!! STARTTLS failed: $why");
+                return false;
+            }
+            if (!smtp_cmd($socket, 'EHLO ' . $helo, '250')) return false;
         }
         if (!smtp_cmd($socket, 'AUTH LOGIN', '334')) return false;
-        if (!smtp_cmd($socket, base64_encode(SMTP_USER), '334')) return false;
-        if (!smtp_cmd($socket, base64_encode(SMTP_PASS), '235')) return false;
+        if (!smtp_cmd($socket, base64_encode(SMTP_USER), '334', true)) return false;
+        if (!smtp_cmd($socket, base64_encode(SMTP_PASS), '235', true)) return false;
         if (!smtp_cmd($socket, "MAIL FROM:<{$from}>", '250')) return false;
         if (!smtp_cmd($socket, "RCPT TO:<{$to}>", '250')) return false;
         if (!smtp_cmd($socket, 'DATA', '354')) return false;
@@ -83,6 +114,7 @@ function smtp_send(string $to, string $subject, string $htmlBody): bool
         $headers .= "X-Mailer: SwarnaManager/1.0\r\n";
 
         fwrite($socket, $headers . "\r\n" . chunk_split(base64_encode($htmlBody)) . "\r\n.\r\n");
+        smtp_trace('>> (message)');
         if (!smtp_cmd($socket, '', '250')) return false;
 
         smtp_cmd($socket, 'QUIT', '221');

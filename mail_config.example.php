@@ -20,3 +20,13 @@ const MAIL_FROM_NAME = 'Swarna Manager';
  * MUST be false on a live server.
  */
 const MAIL_DEV_LOG = false;
+
+/**
+ * Host's certificate doesn't match SMTP_HOST (common with mail.yourdomain.com on shared hosting)?
+ * Best: use the server host name shown in cPanel > Email Accounts > Connect Devices.
+ * Otherwise set this to false.
+ */
+const SMTP_VERIFY_SSL = true;
+
+/** mail_test.php?key=…&to=you@gmail.com shows every SMTP step. Set a long secret to use it, '' to switch it off. */
+const MAIL_TEST_KEY = '';
