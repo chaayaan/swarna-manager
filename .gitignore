@@ -1,0 +1,16 @@
+# User uploads (photos, logos, documents) — keep only the folder guards
+uploads/**/*
+!uploads/**/
+!uploads/.htaccess
+!uploads/**/.htaccess
+!uploads/**/index.html
+
+# Local secrets (SMTP password etc.) — copy mail_config.example.php to mail_config.php
+mail_config.php
+
+# Editor / OS junk
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+*.log

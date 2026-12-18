@@ -1,0 +1,15 @@
+# Apache (XAMPP) drops the Authorization header before PHP sees it — pass it through.
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+Options -Indexes
+DirectoryIndex index.php
+
+# Never serve the docs or hidden files as raw text
+<FilesMatch "^(\.|README\.md$)">
+    Require all denied
+</FilesMatch>

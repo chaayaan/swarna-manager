@@ -1,0 +1,2 @@
+# Private user documents: never served directly. Use document_file.php (checks ownership).
+Require all denied
