@@ -19,6 +19,7 @@ $adminMenu = [
     'People' => [
         'users' => ['users.php', 'bi-people', 'Users'],
         'shops' => ['shops.php', 'bi-shop', 'Shops'],
+        'customers' => ['customers.php', 'bi-person-lines-fill', 'Customers'],
     ],
     'Business' => [
         'orders' => ['orders.php', 'bi-receipt', 'Orders'],
