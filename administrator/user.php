@@ -66,7 +66,7 @@ $recentLogins = $db->execute_query(
 
 $kinds = [
     'order'    => ['bi-receipt', 'ic-red', 'New order', 'order.php?id='],
-    'sale'     => ['bi-bag-check', 'ic-green', 'New sale', null],
+    'sale'     => ['bi-bag-check', 'ic-green', 'New sale', 'sale.php?id='],
     'expense'  => ['bi-wallet2', 'ic-blue', 'Expense', null],
     'stock'    => ['bi-gem', 'ic-amber', 'Stock added', null],
     'customer' => ['bi-person-plus', 'ic-blue', 'Customer added', null],
