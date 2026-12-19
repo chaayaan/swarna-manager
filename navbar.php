@@ -58,6 +58,10 @@ $mobileTab = match ($activeTab) {
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title><?= e($pageTitle) ?> · <?= e(APP_NAME) ?></title>
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -71,7 +75,7 @@ $mobileTab = match ($activeTab) {
 <!-- ===== PC sidebar ===== -->
 <aside class="sidebar">
     <a href="dashboard.php" class="brand">
-        <span class="brand-logo"><i class="bi bi-gem"></i></span>
+        <span class="brand-logo"><img src="assets/logo.png" alt=""></span>
         <span><b><?= e(APP_NAME) ?></b><small><?= e($navShop['shop_name'] ?? 'Jewellery shop') ?></small></span>
     </a>
     <nav class="side-nav">
