@@ -23,6 +23,7 @@ $adminMenu = [
     'Business' => [
         'orders' => ['orders.php', 'bi-receipt', 'Orders'],
         'sales'  => ['sales.php', 'bi-bag-check', 'Sales'],
+        'stock'  => ['stock.php', 'bi-gem', 'Stock'],
     ],
 ];
 ?>
