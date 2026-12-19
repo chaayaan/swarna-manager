@@ -10,7 +10,7 @@ One codebase for **PC** (sidebar, data tables, side summary panels, printable in
 4. Make `uploads/` writable (stock photos).
 5. Copy `mail_config.example.php` to `mail_config.php` and fill in your SMTP mailbox (git-ignored, never committed).
    Local testing without SMTP: set `MAIL_DEV_LOG = true` — codes go to `C:\xampp\apache\logs\error.log`, never to the browser.
-6. Existing database: run `migrations/2026_12_18_email_otp.sql` (adds `email_otps`).
+6. Existing database: run `migrations/2026_12_18_email_otp.sql` (adds `email_otps`) and `migrations/2026_12_19_login_logs.sql` (adds `login_logs`).
 7. Open `http://localhost/jewellery_shop/`, register (a 6-digit code is emailed), then create your shop.
 
 ## Email OTP
@@ -29,6 +29,7 @@ Rules: `otp_helper.php` (shared by the web pages and the API). Email: `mailer.ph
 | `register.php` → `verify_otp.php` | Registration with email code (`resend_otp.php` sends a new one) |
 | `forgot_password.php` → `verify_reset_otp.php` → `reset_password.php` | Forgot password with email code |
 | `login.php`, `logout.php` | Login (with "Forgot password?" link) and logout |
+| `login_log.php` | `log_login()`: records every login attempt and logout (web, API, admin) in `login_logs` |
 | `otp_helper.php`, `mailer.php`, `otp_form.php` | OTP rules + rate limits, SMTP mailer, shared code-entry screen |
 | `profile.php`, `shop.php` | Profile/password, and the user's single shop |
 | `customers.php` | Customers: list, add, edit, delete |
@@ -44,7 +45,7 @@ Run `migrations/2026_12_17_api_tokens.sql` once, then see **`api/README.md`** fo
 
 ## Tables
 `users`, `shops`, `customers`, `orders` + **`order_items`** + `order_payments`, `expenses`,
-`sales_items_stock`, `ready_made_sales` + **`sale_items`** + `sales_payments`, `email_otps`.
+`sales_items_stock`, `ready_made_sales` + **`sale_items`** + `sales_payments`, `email_otps`, `login_logs`.
 
 - **order_items**: id, user_id, shop_id, order_id, ornament_name, karat, weight (g), price_per_vori, gold_price, making_charge, line_total, created_at, updated_at
 - **sale_items**: id, user_id, shop_id, sale_id, sales_item_id (stock), ornament_name, karat, quantity, weight (g), price_per_vori, gold_price, making_charge, line_total, created_at, updated_at

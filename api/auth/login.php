@@ -16,12 +16,14 @@ $fails = $db->execute_query(
     [$email, $ip, LOGIN_WINDOW_MIN, $email, $ip]
 )->fetch_assoc();
 if ((int)$fails['by_email'] >= LOGIN_MAX_FAILS || (int)$fails['by_ip'] >= LOGIN_MAX_IP) {
+    log_login($db, $email, 'blocked', null, 'too_many_attempts', 'api');
     header('Retry-After: ' . LOGIN_WINDOW_MIN * 60);
     fail('Too many wrong attempts. Please try again in ' . LOGIN_WINDOW_MIN . ' minutes.', 429, [], 'TOO_MANY_ATTEMPTS');
 }
 
 $user = $db->execute_query('SELECT id, password FROM users WHERE email = ?', [$email])->fetch_assoc();
 if (!$user || !password_verify($pass, $user['password'])) {
+    log_login($db, $email, 'failed', $user ? (int)$user['id'] : null, $user ? 'wrong_password' : 'unknown_email', 'api');
     $db->execute_query('INSERT INTO api_login_attempts (email, ip) VALUES (?, ?)', [mb_substr($email, 0, 150), $ip]);
     fail('Wrong email or password.', 401, [], 'INVALID_CREDENTIALS');
 }
@@ -31,6 +33,7 @@ if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
     $db->execute_query('UPDATE users SET password = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $uid]);
 }
 $db->execute_query('DELETE FROM api_login_attempts WHERE email = ?', [$email]);
+log_login($db, $email, 'success', $uid, null, 'api');
 
 $shop = get_shop($uid);
 respond(

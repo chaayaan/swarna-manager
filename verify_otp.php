@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         unset($_SESSION['otp_reg_email']);
         session_regenerate_id(true);
         $_SESSION['uid'] = $r['user_id'];
+        log_login($db, $email, 'success', (int)$r['user_id'], 'registered');
         flash('Email verified. Welcome, ' . $r['name'] . '! Now set up your shop.');
         redirect('shop.php');
     }

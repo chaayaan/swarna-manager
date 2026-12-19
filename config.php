@@ -35,6 +35,8 @@ try {
     exit('Database connection failed. Check config.php and import database.sql.');
 }
 
+require __DIR__ . '/login_log.php';
+
 session_start([
     'cookie_httponly' => true,
     'cookie_samesite' => 'Lax',

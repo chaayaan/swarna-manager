@@ -3,6 +3,7 @@
 require __DIR__ . '/../core/bootstrap.php';
 allow('POST');
 $user = require_user();
+log_login($db, (string)$user['email'], 'logout', (int)$user['id'], in_bool('all') ? 'all_devices' : null, 'api');
 
 if (in_bool('all')) {
     $db->execute_query('DELETE FROM api_tokens WHERE user_id = ?', [$user['id']]);

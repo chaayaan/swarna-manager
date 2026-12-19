@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$user || !password_verify($pass, $user['password'])) {
         $_SESSION['login_fails']++;
+        log_login($db, $email, 'failed', $user ? (int)$user['id'] : null, $user ? 'wrong_password' : 'unknown_email');
         $error = 'Wrong email or password.';
     } else {
         if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
@@ -25,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['uid'] = (int)$user['id'];
         $_SESSION['role'] = $user['role'];
         unset($_SESSION['login_fails']);
+        log_login($db, $email, 'success', (int)$user['id']);
         redirect(get_shop((int)$user['id']) ? 'dashboard.php' : 'shop.php');
     }
 }

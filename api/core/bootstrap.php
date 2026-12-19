@@ -48,6 +48,7 @@ const PER_PAGE_MAX     = 100;
 
 define('APP_ROOT', dirname(__DIR__, 2));
 require APP_ROOT . '/weight_helper.php';
+require APP_ROOT . '/login_log.php';
 
 date_default_timezone_set('Asia/Dhaka');
 ini_set('display_errors', '0');   // never mix PHP warnings into the JSON
