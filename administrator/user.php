@@ -65,7 +65,7 @@ $recentLogins = $db->execute_query(
 )->fetch_all(MYSQLI_ASSOC);
 
 $kinds = [
-    'order'    => ['bi-receipt', 'ic-red', 'New order', null],
+    'order'    => ['bi-receipt', 'ic-red', 'New order', 'order.php?id='],
     'sale'     => ['bi-bag-check', 'ic-green', 'New sale', null],
     'expense'  => ['bi-wallet2', 'ic-blue', 'Expense', null],
     'stock'    => ['bi-gem', 'ic-amber', 'Stock added', null],

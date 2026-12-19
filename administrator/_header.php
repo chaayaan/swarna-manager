@@ -20,6 +20,9 @@ $adminMenu = [
         'users' => ['users.php', 'bi-people', 'Users'],
         'shops' => ['shops.php', 'bi-shop', 'Shops'],
     ],
+    'Business' => [
+        'orders' => ['orders.php', 'bi-receipt', 'Orders'],
+    ],
 ];
 ?>
 <!doctype html>
