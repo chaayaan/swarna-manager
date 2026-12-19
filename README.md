@@ -39,6 +39,11 @@ Rules: `otp_helper.php` (shared by the web pages and the API). Email: `mailer.ph
 | `sale_create.php`, `sale_list.php`, `sale_update.php` | Sales with **many stock items**: create, list, then edit items (stock adjusted), payments, print, delete (stock returned) |
 | `dashboard.php`, `more.php` | Home summary and the mobile menu |
 
+## Admin panel
+`administrator/` is a separate panel for users with `role = 'admin'` (open `http://localhost/jewellery_shop/administrator/`).
+Create the first admin from the command line: `php administrator/make_admin.php you@example.com` (`--remove` takes it away).
+Admin logins are written to `login_logs` with channel `admin`; 5 failed tries from one IP in 15 minutes blocks that IP for the rest of the window.
+
 ## Mobile app API
 `api/` is a JSON REST API (Bearer tokens) with the same rules as the web pages, for the Flutter app.
 Run `migrations/2026_12_17_api_tokens.sql` once, then see **`api/README.md`** for every endpoint.

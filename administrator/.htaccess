@@ -1,0 +1,5 @@
+# Admin panel: block direct access to the include files and the command-line tool
+<FilesMatch "^(_.*|make_admin)\.php$">
+    Require all denied
+</FilesMatch>
+Options -Indexes
