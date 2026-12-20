@@ -66,8 +66,8 @@ $mobileTab = match ($activeTab) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="style.css">
-    <script src="app.js" defer></script>
+    <link rel="stylesheet" href="style.css?v=<?= @filemtime(__DIR__ . '/style.css') ?>">
+    <script src="app.js?v=<?= @filemtime(__DIR__ . '/app.js') ?>" defer></script>
 </head>
 <body>
 <div class="app">
@@ -75,7 +75,7 @@ $mobileTab = match ($activeTab) {
 <!-- ===== PC sidebar ===== -->
 <aside class="sidebar">
     <a href="dashboard.php" class="brand">
-        <span class="brand-logo"><img src="assets/logo.png" alt=""></span>
+        <span class="brand-logo"><img src="assets/logo.png" alt="" width="32" height="32"></span>
         <span><b><?= e(APP_NAME) ?></b><small><?= e($navShop['shop_name'] ?? 'Jewellery shop') ?></small></span>
     </a>
     <nav class="side-nav">

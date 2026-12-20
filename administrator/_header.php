@@ -45,9 +45,9 @@ $adminMenu = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="admin.css">
-    <script src="../app.js" defer></script>
+    <link rel="stylesheet" href="../style.css?v=<?= @filemtime(__DIR__ . '/../style.css') ?>">
+    <link rel="stylesheet" href="admin.css?v=<?= @filemtime(__DIR__ . '/admin.css') ?>">
+    <script src="../app.js?v=<?= @filemtime(__DIR__ . '/../app.js') ?>" defer></script>
 </head>
 <body class="admin">
 <div class="app">
@@ -55,7 +55,7 @@ $adminMenu = [
 <!-- ===== PC sidebar ===== -->
 <aside class="sidebar">
     <a href="index.php" class="brand">
-        <span class="brand-logo"><img src="../assets/logo.png" alt=""></span>
+        <span class="brand-logo"><img src="../assets/logo.png" alt="" width="32" height="32"></span>
         <span><b><?= e(APP_NAME) ?></b><small>Administrator</small></span>
     </a>
     <nav class="side-nav">
@@ -78,7 +78,7 @@ $adminMenu = [
         <?php if ($backUrl): ?>
             <a href="<?= e($backUrl) ?>" class="icon-btn back" aria-label="Back"><i class="bi bi-chevron-left"></i></a>
         <?php else: ?>
-            <span class="brand-logo mob-only admin-mob-logo"><img src="../assets/logo.png" alt=""></span>
+            <span class="brand-logo mob-only admin-mob-logo"><img src="../assets/logo.png" alt="" width="28" height="28"></span>
         <?php endif; ?>
         <h1><?= e($pageTitle) ?></h1>
         <div class="appbar-action">
