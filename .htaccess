@@ -1,0 +1,6 @@
+# Open index.php (login / dashboard redirect) for the bare domain,
+# even if the host left a default index.html / default.php in the web root.
+DirectoryIndex index.php
+
+# No directory listings
+Options -Indexes

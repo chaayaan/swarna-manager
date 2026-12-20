@@ -42,6 +42,8 @@ session_start([
     'cookie_samesite' => 'Lax',
     'use_strict_mode' => true,
 ]);
+// Pages depend on who is logged in: never let the host / browser cache them.
+header('Cache-Control: no-store, no-cache, must-revalidate, private');
 
 // ================= SMALL CORE FUNCTIONS =================
 function e(mixed $v): string
